@@ -1,0 +1,13 @@
+{
+ "modele": "Qwen/Qwen3.5-9B",
+ "device": "cuda",
+ "dtype": "bfloat16",
+ "torch": "2.15.0+cu132",
+ "transformers": "5.27.0",
+ "gpu": "NVIDIA L4",
+ "python": "3.13.18",
+ "systeme": "Linux x86_64",
+ "split": "dev",
+ "n": 50,
+ "seed": 13
+}

@@ -10,20 +10,18 @@ Le tour 1 est calculé une seule fois et partagé par les trois méthodes ; le t
 calculé une seule fois et partagé par B et C. La reformulation ne voit pas le verdict du
 vérificateur : la seule différence entre B et C est donc la décision d'arrêt.
 
-Deux moteurs pour le modèle, choisis par --backend (par défaut : automatique) :
-  mlx           Mac à processeur Apple Silicon, modèle quantifié sur 4 bits (résultats publiés)
-  transformers  PyTorch, sous Windows, Linux ou Mac ; carte NVIDIA, GPU Apple ou processeur
+Le modèle tourne avec PyTorch (transformers). Qwen3.5-9B occupe 19 Go en bf16 : il demande un GPU
+d'au moins 24 Go (L4 ou A100, par exemple sur Google Colab) ; --modele permet d'en choisir un autre.
 
 Usage :
   python pilote.py --split dev --n 50 --seed 13 --out resultats/nouvelle_execution
-  python pilote.py --backend mlx --rejeu --out resultats/pilote                        (rejeu du cache, sans modèle)
-  python pilote.py --backend transformers --rejeu --out resultats/pilote_transformers  (idem, résultats PyTorch)
+  python pilote.py --rejeu --split dev --n 50 --seed 13 --out resultats/pilote          (rejeu du cache, sans modèle)
+  python pilote.py --modele Qwen/Qwen2.5-3B-Instruct --rejeu --split dev --n 50 --seed 13 --out resultats/qwen2.5-3b
 """
 
 import argparse
 import glob
 import hashlib
-import importlib.util
 import json
 import os
 import platform
@@ -42,8 +40,8 @@ import Stemmer
 from commun import ICI, console_utf8, preparer_donnees
 from traces import sans_texte
 
-# Même modèle de base que le juge zero-shot de HALT, dans le format propre à chaque moteur.
-MODELES = {"mlx": "mlx-community/Qwen2.5-3B-Instruct-4bit", "transformers": "Qwen/Qwen2.5-3B-Instruct"}
+# Modèle de 9 milliards de paramètres (Qwen, février 2026), utilisé sans son mode de réflexion (voir LLM.charger).
+MODELE = "Qwen/Qwen3.5-9B"
 K = 3            # passages par recherche
 N_MAX = 2        # nombre maximal de recherches
 LETTRES = ["A", "B", "C", "D"]
@@ -142,13 +140,6 @@ class Moteur:
 # --------------------------------------------------------------------------- modèle
 
 
-def backend_auto():
-    """MLX sur un Mac Apple Silicon où il est installé, PyTorch partout ailleurs."""
-    if platform.system() == "Darwin" and platform.machine() == "arm64" and importlib.util.find_spec("mlx_lm"):
-        return "mlx"
-    return "transformers"
-
-
 def source_modele(nom):
     """Copie locale dans modeles/ si elle existe, sinon identifiant Hugging Face (téléchargé au premier usage)."""
     local = os.path.join(ICI, "modeles", nom.split("/")[-1])
@@ -162,13 +153,12 @@ class LLM:
     cache est publié ne demande donc aucun modèle.
     """
 
-    def __init__(self, chemin_cache, backend="auto", modele=None, device="auto", rejeu=False):
+    def __init__(self, chemin_cache, modele=None, device="auto", rejeu=False):
         self.rejeu = rejeu
-        self.backend = backend_auto() if backend == "auto" else backend
-        self.nom = modele or MODELES[self.backend]
+        self.nom = modele or MODELE
         self.device = device
         self.generer = None
-        self.infos = {"backend": self.backend, "modele": self.nom}
+        self.infos = {"modele": self.nom}
         self.chemin_cache = chemin_cache
         self.cache = {}
         if os.path.exists(chemin_cache):
@@ -178,49 +168,41 @@ class LLM:
                     self.cache[d["cle"]] = d
 
     def charger(self):
+        import torch
+        import transformers
+
         source = source_modele(self.nom)
-        print(f"Chargement du modèle {self.nom} (moteur {self.backend}) ...", flush=True)
-        if self.backend == "mlx":
-            import mlx_lm
-            from mlx_lm.sample_utils import make_sampler
-
-            model, tok = mlx_lm.load(source)
-            sampler = make_sampler(temp=0.0)
-
-            def generer(messages, max_tokens):
-                texte = tok.apply_chat_template(messages, add_generation_prompt=True, tokenize=False)
-                sortie, dernier = "", None
-                for r in mlx_lm.stream_generate(model, tok, texte, max_tokens=max_tokens, sampler=sampler):
-                    sortie += r.text
-                    dernier = r
-                return sortie, int(dernier.prompt_tokens), int(dernier.generation_tokens)
-
-            self.infos["mlx_lm"] = mlx_lm.__version__
+        device = self.device
+        if device == "auto":
+            device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+        if device == "cpu":
+            dtype = torch.float32
+        elif device == "cuda" and torch.cuda.is_bf16_supported(including_emulation=False):
+            dtype = torch.bfloat16          # format d'entraînement des modèles Qwen récents (G4, H100, A100, L4)
         else:
-            import torch
-            import transformers
+            dtype = torch.float16           # T4, qui n'a pas de bf16 natif, et GPU Apple
+        materiel = {"cuda": "carte NVIDIA", "mps": "GPU Apple", "cpu": "processeur seul, sans GPU : l'exécution sera lente"}[device]
+        print(f"Chargement du modèle {self.nom} ...", flush=True)
+        print(f"Matériel : {device} ({materiel})", flush=True)
+        tok = transformers.AutoTokenizer.from_pretrained(source)
+        # device_map charge les poids directement sur le GPU, sans passer par une copie complète en mémoire vive.
+        model = transformers.AutoModelForCausalLM.from_pretrained(source, dtype=dtype, device_map=device).eval()
 
-            device = self.device
-            if device == "auto":
-                device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
-            dtype = torch.float32 if device == "cpu" else torch.float16
-            materiel = {"cuda": "carte NVIDIA", "mps": "GPU Apple", "cpu": "processeur seul, sans GPU : l'exécution sera lente"}[device]
-            print(f"Matériel : {device} ({materiel})", flush=True)
-            tok = transformers.AutoTokenizer.from_pretrained(source)
-            model = transformers.AutoModelForCausalLM.from_pretrained(source, dtype=dtype).to(device).eval()
+        def generer(messages, max_tokens):
+            # enable_thinking=False : Qwen3.5 réfléchit par défaut avant de répondre, ce qui ne tiendrait pas dans
+            # la limite de tokens des appels. Les gabarits qui n'ont pas ce réglage (Qwen2.5) l'ignorent.
+            texte = tok.apply_chat_template(messages, add_generation_prompt=True, tokenize=False, enable_thinking=False)
+            entree = tok(texte, return_tensors="pt", add_special_tokens=False).to(device)
+            with torch.no_grad():
+                # Décodage glouton (température 0), sans les réglages d'échantillonnage par défaut du modèle.
+                out = model.generate(**entree, max_new_tokens=max_tokens, do_sample=False, temperature=None, top_p=None, top_k=None, repetition_penalty=1.0, pad_token_id=tok.eos_token_id)
+            n = entree["input_ids"].shape[1]
+            produits = out[0, n:]
+            return tok.decode(produits, skip_special_tokens=True), int(n), int(produits.shape[0])
 
-            def generer(messages, max_tokens):
-                texte = tok.apply_chat_template(messages, add_generation_prompt=True, tokenize=False)
-                entree = tok(texte, return_tensors="pt", add_special_tokens=False).to(device)
-                with torch.no_grad():
-                    # Décodage glouton, sans la pénalité de répétition que le modèle applique par défaut,
-                    # pour faire la même chose que le moteur MLX.
-                    out = model.generate(**entree, max_new_tokens=max_tokens, do_sample=False, temperature=None, top_p=None, top_k=None, repetition_penalty=1.0, pad_token_id=tok.eos_token_id)
-                n = entree["input_ids"].shape[1]
-                produits = out[0, n:]
-                return tok.decode(produits, skip_special_tokens=True), int(n), int(produits.shape[0])
-
-            self.infos.update(device=device, dtype=str(dtype).replace("torch.", ""), torch=torch.__version__, transformers=transformers.__version__)
+        self.infos.update(device=device, dtype=str(dtype).replace("torch.", ""), torch=torch.__version__, transformers=transformers.__version__)
+        if device == "cuda":
+            self.infos["gpu"] = torch.cuda.get_device_name(0)
         self.generer = generer
 
     def __call__(self, prompt, max_tokens):
@@ -364,21 +346,19 @@ def main():
     ap.add_argument("--n", type=int, default=50)
     ap.add_argument("--seed", type=int, default=13)
     ap.add_argument("--out", default="resultats/nouvelle_execution", help="dossier de résultats")
-    ap.add_argument("--backend", choices=["auto", "mlx", "transformers"], default="auto", help="moteur du modèle")
-    ap.add_argument("--modele", default=None, help="autre modèle : identifiant Hugging Face ou dossier de modeles/")
-    ap.add_argument("--device", choices=["auto", "cuda", "mps", "cpu"], default="auto", help="moteur transformers seulement")
+    ap.add_argument("--modele", default=MODELE, help=f"identifiant Hugging Face ou dossier de modeles/ (par défaut : {MODELE})")
+    ap.add_argument("--device", choices=["auto", "cuda", "mps", "cpu"], default="auto", help="matériel (par défaut : GPU s'il y en a un)")
     ap.add_argument("--rejeu", action="store_true", help="rejoue le cache du dossier de résultats sans jamais charger de modèle")
     args = ap.parse_args()
 
     console_utf8()
-    backend = backend_auto() if args.backend == "auto" else args.backend
     sortie = os.path.join(ICI, args.out)
-    verifier_dossier(sortie, args.modele or MODELES[backend])
+    verifier_dossier(sortie, args.modele)
     preparer_donnees()
     os.makedirs(sortie, exist_ok=True)
     questions = charger_questions(args.split, args.n, args.seed)
     moteur = Moteur()
-    llm = LLM(os.path.join(sortie, "cache_llm.jsonl"), backend, args.modele, args.device, args.rejeu)
+    llm = LLM(os.path.join(sortie, "cache_llm.jsonl"), args.modele, args.device, args.rejeu)
     # traces_completes.jsonl garde le texte des passages (local, ignoré par git) ;
     # traces.jsonl est la version publiée, avec les identifiants des passages seulement.
     # On écrit dans des fichiers temporaires, renommés à la fin : une exécution interrompue n'écrase rien.
@@ -396,7 +376,7 @@ def main():
             print(f"{i:>2}/{len(questions)} corrigé={t['corrige']} A={m['rag_direct']['reponse']} B={m['deux_tours_fixes']['reponse']} C={m['arret_sur_preuve']['reponse']} verdict1={t['verif1']['verdict']}", flush=True)
     os.replace(f_complet + ".tmp", f_complet)
     os.replace(f_public + ".tmp", f_public)
-    if llm.generer is not None:   # le modèle a tourné : on note avec quel moteur et sur quelle machine
+    if llm.generer is not None:   # le modèle a tourné : on note sur quelle machine et avec quelles versions
         infos = dict(llm.infos, python=platform.python_version(), systeme=f"{platform.system()} {platform.machine()}", split=args.split, n=args.n, seed=args.seed)
         with open(os.path.join(sortie, "execution.json"), "w", encoding="utf-8", newline="\n") as fh:
             json.dump(infos, fh, indent=1, ensure_ascii=False)

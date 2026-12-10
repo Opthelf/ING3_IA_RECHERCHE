@@ -2,13 +2,14 @@
 
 Avec le Colab CLI (pip install google-colab-cli), depuis le dossier pilote/ :
 
-    colab new -s pilote --gpu T4
+    colab new -s pilote --gpu L4
     colab exec -s pilote -f colab_pilote.py --timeout 7200
     colab download -s pilote /content/resultats_pilote.zip resultats_pilote.zip
     colab stop -s pilote
 
 Ce script s'exécute sur la machine Colab : il y clone le dépôt, installe les dépendances,
-lance pilote.py avec le moteur PyTorch, puis range les résultats dans /content/resultats_pilote.zip.
+lance pilote.py sur le GPU, puis range les résultats dans /content/resultats_pilote.zip.
+Qwen3.5-9B occupe 19 Go en bf16 : il faut un GPU d'au moins 24 Go (L4 ou A100), pas un T4.
 Une session Colab ouverte consomme des unités de calcul : ne pas oublier `colab stop`.
 """
 

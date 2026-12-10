@@ -3,7 +3,7 @@
 __pycache__/
 .DS_Store
 
-# Modèle (1,6 Go) et données téléchargées (270 Mo) : voir le README pour les récupérer
+# Copies locales facultatives de modèles, et données téléchargées (270 Mo) : voir le README pour les récupérer
 pilote/modeles/
 pilote/data/
 

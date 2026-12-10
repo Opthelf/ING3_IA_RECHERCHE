@@ -1,9 +1,9 @@
 {
  "rag_direct": {
-  "exactitude": 0.48,
-  "justes": 24,
-  "tokens": 48135,
-  "tokens_par_question": 962.7,
+  "exactitude": 0.76,
+  "justes": 38,
+  "tokens": 48426,
+  "tokens_par_question": 968.52,
   "appels_llm": 50,
   "recherches": 50,
   "corrigees": 0,
@@ -11,25 +11,25 @@
   "invalides": 0
  },
  "deux_tours_fixes": {
-  "exactitude": 0.5,
-  "justes": 25,
-  "tokens": 143103,
-  "tokens_par_question": 2862.06,
+  "exactitude": 0.78,
+  "justes": 39,
+  "tokens": 144065,
+  "tokens_par_question": 2881.3,
   "appels_llm": 150,
   "recherches": 100,
-  "corrigees": 4,
-  "deteriorees": 3,
+  "corrigees": 5,
+  "deteriorees": 4,
   "invalides": 0
  },
  "arret_sur_preuve": {
-  "exactitude": 0.52,
-  "justes": 26,
-  "tokens": 170440,
-  "tokens_par_question": 3408.8,
-  "appels_llm": 168,
-  "recherches": 84,
-  "corrigees": 4,
-  "deteriorees": 2,
+  "exactitude": 0.78,
+  "justes": 39,
+  "tokens": 195156,
+  "tokens_par_question": 3903.12,
+  "appels_llm": 192,
+  "recherches": 96,
+  "corrigees": 5,
+  "deteriorees": 4,
   "invalides": 0
  }
 }
