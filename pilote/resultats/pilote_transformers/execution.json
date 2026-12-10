@@ -1,0 +1,13 @@
+{
+ "backend": "transformers",
+ "modele": "Qwen/Qwen2.5-3B-Instruct",
+ "device": "cuda",
+ "dtype": "float16",
+ "torch": "2.15.0+cu132",
+ "transformers": "5.27.0",
+ "python": "3.13.18",
+ "systeme": "Linux x86_64",
+ "split": "dev",
+ "n": 50,
+ "seed": 13
+}

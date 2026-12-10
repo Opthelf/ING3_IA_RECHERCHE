@@ -9,3 +9,6 @@ pilote/data/
 
 # Traces avec le texte des passages (manuels sous droit d'auteur) : copie locale seulement
 traces_completes.jsonl
+
+# Fichiers temporaires d'une exécution en cours ou interrompue
+*.tmp

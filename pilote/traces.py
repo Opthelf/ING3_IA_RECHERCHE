@@ -15,7 +15,8 @@ import json
 import os
 import sys
 
-ICI = os.path.dirname(os.path.abspath(__file__))
+from commun import ICI, console_utf8, preparer_donnees
+
 LISTES = (("tour1", "passages"), ("tour2", "passages_nouveaux"), ("tour2", "passages"))
 _corpus = None
 
@@ -30,12 +31,10 @@ def sans_texte(trace):
 def corpus():
     global _corpus
     if _corpus is None:
-        fichiers = sorted(glob.glob(os.path.join(ICI, "data/textbooks/chunk/*.jsonl")))
-        if not fichiers:
-            raise SystemExit("Corpus absent : télécharger MedRAG/textbooks dans pilote/data/textbooks (voir le README).")
+        preparer_donnees()
         _corpus = {}
-        for f in fichiers:
-            with open(f) as fh:
+        for f in sorted(glob.glob(os.path.join(ICI, "data/textbooks/chunk/*.jsonl"))):
+            with open(f, encoding="utf-8") as fh:
                 for ligne in fh:
                     d = json.loads(ligne)
                     _corpus[d["id"]] = d["content"]
@@ -51,7 +50,7 @@ def avec_texte(trace):
 
 
 def charger(dossier, texte=False):
-    with open(os.path.join(dossier, "traces.jsonl")) as fh:
+    with open(os.path.join(dossier, "traces.jsonl"), encoding="utf-8") as fh:
         T = [json.loads(l) for l in fh]
     return [avec_texte(t) for t in T] if texte else T
 
@@ -60,13 +59,13 @@ def convertir(dossier):
     public = os.path.join(dossier, "traces.jsonl")
     complet = os.path.join(dossier, "traces_completes.jsonl")
     if not os.path.exists(complet):
-        with open(public) as fh:
+        with open(public, encoding="utf-8") as fh:
             premiere = json.loads(fh.readline())
         if "passage" not in premiere["tour1"]["passages"][0]:
             raise SystemExit(f"{public} est déjà sans texte et {complet} n'existe pas : rien à convertir.")
         os.replace(public, complet)
     n = 0
-    with open(complet) as fh, open(public, "w") as out:
+    with open(complet, encoding="utf-8") as fh, open(public, "w", encoding="utf-8", newline="\n") as out:
         for ligne in fh:
             out.write(json.dumps(sans_texte(json.loads(ligne)), ensure_ascii=False) + "\n")
             n += 1
@@ -74,5 +73,6 @@ def convertir(dossier):
 
 
 if __name__ == "__main__":
+    console_utf8()
     for d in sys.argv[1:]:
         print(d, ":", convertir(d), "traces publiées sans le texte des passages")

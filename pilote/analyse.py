@@ -9,11 +9,13 @@ import os
 import random
 import sys
 
+from commun import console_utf8
+
 METHODES = [("rag_direct", "RAG direct"), ("deux_tours_fixes", "Boucle à 2 tours fixes"), ("arret_sur_preuve", "Boucle avec arrêt sur preuve")]
 
 
 def charger(dossier):
-    with open(os.path.join(dossier, "traces.jsonl")) as fh:
+    with open(os.path.join(dossier, "traces.jsonl"), encoding="utf-8") as fh:
         return [json.loads(l) for l in fh]
 
 
@@ -125,12 +127,13 @@ def main(dossier):
     w("")
 
     texte = "\n".join(L)
-    with open(os.path.join(dossier, "tableau.md"), "w") as fh:
+    with open(os.path.join(dossier, "tableau.md"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(texte + "\n")
-    with open(os.path.join(dossier, "resume.json"), "w") as fh:
+    with open(os.path.join(dossier, "resume.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(resume, fh, indent=1, ensure_ascii=False)
     print(texte)
 
 
 if __name__ == "__main__":
+    console_utf8()
     main(sys.argv[1])

@@ -9,6 +9,7 @@ Usage : python voir.py resultats/pilote 7 12      (numéros de ligne de traces.j
 import sys
 import textwrap
 
+from commun import console_utf8
 from traces import avec_texte, charger
 
 
@@ -40,4 +41,5 @@ def main(dossier, numeros):
 
 
 if __name__ == "__main__":
+    console_utf8()
     main(sys.argv[1], [int(x) for x in sys.argv[2:]])

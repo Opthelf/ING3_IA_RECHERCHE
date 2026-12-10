@@ -195,11 +195,23 @@ Le vérificateur se trompe aussi quand la réponse est juste. Sur la trace 46, i
 
 Limites :
 
-- 50 questions, un seul modèle de 3 milliards de paramètres quantifié sur 4 bits, une seule exécution.
+- 50 questions, un seul modèle de 3 milliards de paramètres quantifié sur 4 bits, une seule exécution. Le contrôle ci-dessous montre que la version des poids compte.
 - La lecture des passages est une première lecture faite avec un assistant IA, sans compétence médicale certifiée. Elle doit être refaite par deux membres du groupe, avec un avis médical pour les cas douteux (traces 1 et 39 en particulier).
 - Un seul prompt de vérification a été testé. Le vérificateur de HALT lit une probabilité avec un seuil ; le nôtre rend un verdict en texte.
 - Au moins cinq questions renvoient à une image ou à une figure absente (traces 12, 14, 35, 44 et 50). Il faudra écarter ces questions du jeu final.
 - Le modèle a pu voir les questions MedQA pendant son entraînement.
+
+Contrôle avec les poids non quantifiés. Pour que le pilote tourne aussi sous Windows et Linux, il a été réexécuté sur les mêmes 50 questions avec le même modèle en demi-précision (16 bits, PyTorch, GPU T4 de Google Colab). Les prompts et les passages du tour 1 sont identiques ; seuls les poids changent.
+
+| | 4 bits (sections 3 à 5) | 16 bits |
+|---|---|---|
+| RAG direct | 24/50 | 26/50 |
+| Boucle à 2 tours fixes | 25/50 (4 corrigées, 3 détériorées) | 24/50 (2 corrigées, 4 détériorées) |
+| Boucle avec arrêt | 26/50 (4 corrigées, 2 détériorées) | 24/50 (2 corrigées, 4 détériorées) |
+| Arrêts au tour 1 | 16, dont 11 sur une réponse juste | 5, dont 4 sur une réponse juste |
+| Tokens par question, boucle avec arrêt | 3 409 | 3 782 |
+
+Le sens de l'écart entre les méthodes s'inverse d'une version à l'autre, ce qui confirme le point 1 : à 50 questions, aucun écart d'exactitude n'est établi. Le vérificateur change nettement de comportement : il arrête trois fois moins souvent. La réponse du tour 1 est la même pour 42 questions sur 50, et le verdict pour 38. Dans la version 16 bits, deux reformulations (traces 15 et 21) relient les mots par des tirets bas que BM25 ne découpe pas : la seconde recherche ne ramène alors aucun passage. La lecture des passages de la section 4.2 n'a pas été refaite pour cette version. Le détail est dans `pilote/resultats/pilote_transformers/tableau.md`.
 
 Décisions à prendre avant l'expérience complète :
 
@@ -208,7 +220,7 @@ Décisions à prendre avant l'expérience complète :
 | Requête de la première recherche | L'énoncé complet ramène 119 vignettes de patients sur 150 passages. Tester une requête de mots-clés dès le tour 1, ou un moteur dense comme MedCPT. |
 | Entrée de la reformulation | Elle ne voit pas le verdict dans le pilote. Si elle doit le voir, la boucle fixe doit aussi appeler `verify`, sinon l'effet de l'arrêt et celui de la reformulation se confondent. |
 | Mesure principale | Ajouter à l'exactitude la part des arrêts réellement soutenus par les passages, sur un échantillon relu à la main. |
-| Modèle | Garder Qwen2.5-3B pour rester comparable à HALT, ou séparer le modèle qui répond du modèle qui vérifie. |
+| Modèle | Garder Qwen2.5-3B pour rester comparable à HALT, ou séparer le modèle qui répond du modèle qui vérifie. Fixer aussi la version des poids : le vérificateur arrête 16 fois en 4 bits et 5 fois en 16 bits. |
 
 ## 7. Fichiers
 
@@ -220,4 +232,5 @@ Décisions à prendre avant l'expérience complète :
 | `pilote/traces.py` | Retire le texte des passages des traces publiées et le relit dans le corpus à la demande. |
 | `pilote/resultats/pilote/traces.jsonl` | Une ligne par question : identifiants des passages, réponses, verdicts, tokens de chaque appel. Le numéro de trace est le numéro de ligne. Le texte des passages n'est pas publié ; `voir.py` le relit dans le corpus. |
 | `pilote/resultats/pilote/tableau.md` | Sortie brute de l'analyse. |
+| `pilote/resultats/pilote_transformers/` | Les mêmes 50 questions avec les poids non quantifiés (contrôle de la section 6). |
 | `pilote/resultats/reglage/` | Les 8 questions de mise au point des prompts. |
