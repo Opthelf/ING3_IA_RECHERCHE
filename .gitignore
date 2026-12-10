@@ -1,0 +1,11 @@
+# Environnement Python et fichiers système
+.venv/
+__pycache__/
+.DS_Store
+
+# Modèle (1,6 Go) et données téléchargées (270 Mo) : voir le README pour les récupérer
+pilote/modeles/
+pilote/data/
+
+# Traces avec le texte des passages (manuels sous droit d'auteur) : copie locale seulement
+traces_completes.jsonl
