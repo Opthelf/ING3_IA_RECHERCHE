@@ -18,7 +18,7 @@ import shutil
 import subprocess
 import sys
 
-DEPOT = "https://github.com/Opthelf/ING3_IA_RECHERCHE.git"
+DEPOT = "https://github.com/Opthelf/ING3_IA_Recherche.git"
 ARGUMENTS = ["--split", "dev", "--n", "50", "--seed", "13", "--out", "resultats/nouvelle_execution"]
 
 
@@ -33,9 +33,9 @@ def lancer(commande):
 
 
 os.chdir("/content")
-if not os.path.isdir("ING3_IA_RECHERCHE"):
+if not os.path.isdir("ING3_IA_Recherche"):
     lancer(["git", "clone", "--depth", "1", DEPOT])
-os.chdir("/content/ING3_IA_RECHERCHE/pilote")
+os.chdir("/content/ING3_IA_Recherche/pilote")
 lancer([sys.executable, "-m", "pip", "install", "-q", "-r", "requirements.txt"])
 lancer([sys.executable, "pilote.py", *ARGUMENTS])
 dossier = ARGUMENTS[ARGUMENTS.index("--out") + 1]

@@ -16,8 +16,8 @@ python extension.py --n 8 --split train --seed 1 --out resultats/extension_smoke
 Sur Google Colab (L4 pour le modèle 9B), dans une cellule, après avoir appliqué et poussé le patch :
 
 ```python
-!git clone https://github.com/Opthelf/ING3_IA_RECHERCHE.git
-%cd ING3_IA_RECHERCHE/pilote
+!git clone https://github.com/Opthelf/ING3_IA_Recherche.git
+%cd ING3_IA_Recherche/pilote
 !pip install -q -r requirements.txt
 !python -m unittest test_extension
 !python extension.py --split dev --n 50 --seed 13 --out resultats/extension_dev

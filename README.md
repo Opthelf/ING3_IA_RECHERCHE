@@ -103,8 +103,8 @@ Sur un GPU L4, l'installation et le téléchargement du modèle (19 Go) prennent
 Dans un carnet Colab avec un GPU L4 :
 
 ```
-!git clone https://github.com/Opthelf/ING3_IA_RECHERCHE.git
-%cd ING3_IA_RECHERCHE/pilote
+!git clone https://github.com/Opthelf/ING3_IA_Recherche.git
+%cd ING3_IA_Recherche/pilote
 !pip install -q -r requirements.txt
 !python pilote.py --split dev --n 50 --seed 13 --out resultats/nouvelle_execution
 !python analyse.py resultats/nouvelle_execution
