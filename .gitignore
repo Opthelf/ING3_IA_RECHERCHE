@@ -13,5 +13,5 @@ traces_completes.jsonl
 # Fichiers temporaires d'une exécution en cours ou interrompue
 *.tmp
 
-# Outils locaux (skills de Claude Code) : pas dans le dépôt
+# Outils locaux : pas dans le dépôt
 .claude/
